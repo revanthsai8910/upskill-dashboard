@@ -345,15 +345,14 @@ The E2E suite is safe to re-run against the same database: data-creating tests o
 
 ### Live deployment: Render + Neon
 
-**URL:** https://pathsaathi-upskill-t3rr.onrender.com/ (defined by [`render.yaml`](../render.yaml))
+**URL:** https://pathsaathi-upskill.onrender.com/ (defined by [`render.yaml`](../render.yaml))
 
 ```mermaid
 flowchart LR
-    GH["GitHub main"] -->|"autoDeploy"| RB["Render build<br/>npm run render:build"]
-    RB -->|"npm ci · build · migrate deploy · seed"| D[("Neon PostgreSQL<br/>DIRECT_URL")]
-    B["Browser"] --> CF["Cloudflare (Render edge)"] --> W["Render web service (free, Singapore)<br/>Express: /api + React build"]
-    W -->|"pooled DATABASE_URL"| D
-    HC["Render health check"] -->|"/api/health/live"| W
+    GH["GitHub main"] -->|"auto-deploy"| RB["Render build<br/>build · migrate · seed"]
+    RB --> D[("Neon PostgreSQL")]
+    B["Browser"] --> W["Render web service<br/>Express: API + React app"]
+    W --> D
 ```
 
 | Setting | Value |
@@ -366,93 +365,12 @@ flowchart LR
 
 The free plan sleeps when idle, so the first request after a sleep takes about 30–60 s.
 
-### Option: Vercel Node.js Express runtime + Neon
+### Other options
 
-```mermaid
-flowchart LR
-    B["Browser"] --> C["Vercel CDN"]
-    C -->|"static files in public/"| S["Vite React build"]
-    C -->|"/api/*"| E["Root server.ts<br/>single Express Function"]
-    E -->|"pooled DATABASE_URL"| D[("Neon main / preview branch")]
-    O["Trusted machine or CI"] -->|"DIRECT_URL<br/>migrate deploy + seed"| D
-```
+- **Vercel:** root `server.ts` exports the Express app as a single Function, and `vercel.json` handles static files and SPA routing. Build with `npm run build`; run `npm run db:migrate:deploy` and `npm run db:seed` separately with the target database's `DIRECT_URL`. Use separate Neon branches for Production and Preview.
+- **Docker:** the `Dockerfile` runs the same build and `scripts/start-prod.mjs`.
 
-Vercel currently supports Express applications as a single Node.js Function. The repository follows that contract with root [server.ts](../server.ts): it exports the existing `createApp()` result and never calls `listen()`, `$connect()`, migration or seed.
-
-#### Project settings
-
-| Vercel setting | Value |
-| --- | --- |
-| Framework preset | **Express** (already fixed by `vercel.json`) |
-| Root directory | `.` |
-| Node.js version | **22.x** (from `package.json`) |
-| Install command | automatic / `npm install` |
-| Build command | `npm run build` |
-| Output directory | leave automatic; Vite writes the frontend to root `public/` when `VERCEL=1` |
-| Start command | none |
-| Liveness monitor | `/api/health/live` |
-| Database readiness monitor | `/api/health` |
-
-The root `vercel.json` is schema-validated against Vercel's current schema. Its catch-all rewrite excludes `/api/*`, `/assets/*` and `favicon.svg`, so API requests reach the Express Function while React routes fall back to `public/index.html`. Vercel's CDN serves static files first.
-
-#### Environment variables
-
-Configure these in Vercel for **Production and Preview** (mark database URLs sensitive/write-only):
-
-```text
-NODE_ENV=production
-DATABASE_URL=<pooled Neon URL for this environment>
-DIRECT_URL=<direct Neon URL for this environment; deployment CLI only>
-DEMO_MODE=true
-APP_TIMEZONE=Asia/Kolkata
-TRUST_PROXY=1
-RATE_LIMIT_PER_MINUTE=300
-JSON_BODY_LIMIT=10kb
-CATALOG_CACHE_TTL_SECONDS=60
-COMPRESSION_THRESHOLD_BYTES=1024
-SEED_ON_START=false
-```
-
-`HOST`, `PORT`, `STATIC_DIR`, `CLIENT_URL`, `CLIENT_PORT`, `API_PROXY_TARGET` and all E2E-only values are not needed by Vercel. Production must point to Neon's `main` branch; Preview must point to a **separate** `preview` branch. Never let a Preview deployment write to Production.
-
-#### Migrations and seeding (run separately)
-
-Migrations and seeds are intentionally **not** in Vercel build or function startup.
-
-```bash
-# From a trusted machine/CI with the target branch's direct URL:
-DIRECT_URL="<Neon direct URL for target branch>" \
-DATABASE_URL="<same branch pooled URL>" \
-npm run db:migrate:deploy
-
-# Run once for a fresh branch, or repeat safely:
-DIRECT_URL="<Neon direct URL for target branch>" \
-DATABASE_URL="<same branch pooled URL>" \
-npm run db:seed
-```
-
-Apply migrations to each environment's database branch before promoting the matching Vercel deployment. Run the idempotent seed once for a new demo/Preview branch.
-
-#### Deploy and verify
-
-```bash
-# Preview
-vercel
-
-# Production (only after the Production migration/seed is complete)
-vercel --prod
-
-curl https://<deployment>/api/health/live
-curl https://<deployment>/api/health
-E2E_BASE_URL=https://<deployment> E2E_READ_ONLY=true npm run test:e2e
-```
-
-The first run may require `vercel login`/project linking. Vercel's CLI and project settings are the only place where account-specific deployment actions occur; no tokens belong in this repository.
-
-### Container / long-running alternatives
-
-The existing Docker image and `scripts/start-prod.mjs` remain unchanged for environments that support containers. `render.yaml` remains a Render alternative. Neither is used by the Vercel Express deployment.
-
+After any deploy, check `/api/health/live` (app) and `/api/health` (database).
 
 ## 12. Security
 
@@ -469,26 +387,13 @@ The existing Docker image and `scripts/start-prod.mjs` remain unchanged for envi
 
 ## 13. Known limitations
 
-### Found in QA on the live deploy (27 Nov 2026)
-
-| Issue | Cause | Suggested fix |
-| --- | --- | --- |
-| A new enrollment is `AT_RISK` immediately (`lastActivityAt: null`) | `classifyRisk(null)` returns `AT_RISK` by design (`domain/risk.ts`) | For courses that have not started, measure from `enrolledAt` |
-| API latency of 1.7–3.9 s for reads and 5.2 s for enroll | Free Render instance + Neon free compute, serializable transaction on enroll | Paid or always-on instance in the same region as Neon; keep the DB warm |
-| An unknown learner id returns 403, not 404 | The access check runs before the existence check | Acceptable (avoids leaking which ids exist); document it |
-| The recommendation returns `eligible: true` alongside a non-empty `missingPrerequisites` | `eligible` describes the recommended course, `missingPrerequisites` describes the course it unlocks | Rename to `blockedCourseMissingPrerequisites` |
-
-### Vercel serverless limitations
-
-* The Prisma client and catalog cache are per warm Function instance. They are reused for requests on that instance, but not shared across cold starts or scaled instances.
-* The in-memory rate limiter in `express-rate-limit` is per Function instance, not a global limit. Use Vercel Firewall/WAF for a strict production-wide perimeter, or add a shared store if a global application rate limit becomes necessary.
-* The 60-second catalog cache is safe because the UI does not edit the catalog. Set `CATALOG_CACHE_TTL_SECONDS=0` if immediate cross-instance consistency is required.
-* Neon must use a pooled URL at runtime and a direct URL only for migrations/seed. Scale the Vercel Function and Neon in nearby regions to reduce latency.
-* Vercel ignores `express.static()`. Root `public/` and `vercel.json` own static and SPA routing in Production; the local Docker/Node app continues serving `client/dist` normally.
-
-* Demo identity is not authentication; deploy only demo data publicly.
-* Seed history is sparse by design (one activity per enrollment).
-* People, courses and notes cannot be edited or deleted in the UI.
-* Course availability per center is in the model but not editable in the UI (new centers offer every course).
-* Prisma does not track the hand-written constraints; review generated migrations.
-* The Dockerfile was not built locally (no container runtime on the dev machine); the same commands it runs are verified locally (`npm run build`, `npm run start:prod`).
+| Limitation | Notes |
+| --- | --- |
+| A new enrollment shows *at risk* until the first session | `classifyRisk(null)` returns `AT_RISK` (`domain/risk.ts`). Fix: for courses that have not started, measure from `enrolledAt`. |
+| API calls take about 1–4 s on free hosting; cold starts are slower | Free Render instance + Neon free compute. An always-on instance near the database fixes it. |
+| An unknown learner id returns 403, not 404 | Access is checked first, so the API doesn't reveal which ids exist |
+| Demo identity is not authentication | Deploy demo data only. Real sign-in replaces `middleware/demoIdentity.ts` only. |
+| Seed history is sparse | One imported activity per enrollment; nothing is invented |
+| No edit/delete for people, courses or notes; per-center course availability is not editable in the UI | Out of scope |
+| Prisma does not track the hand-written constraints | Review generated migrations so they are not dropped |
+| Rate limiter and catalog cache are in memory | Per instance; use a shared store when running more than one instance |

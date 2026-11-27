@@ -3,7 +3,7 @@
 > Who it is for, what problems it solves, how each screen works and why the scope is what it is.
 > Technical details live in [TECHNICAL.md](./TECHNICAL.md). Project overview: [README](../README.md).
 
-**Live demo:** https://pathsaathi-upskill-t3rr.onrender.com/. Use the *Demo identity* switcher in the header to act as a learner (Aisha, Rohan, Priya), the Demo Coach or the Demo Admin.
+**Live demo:** https://pathsaathi-upskill.onrender.com/. Pick a learner, the coach or the admin from the *Demo identity* switcher in the header.
 
 ## 1. The problem
 
@@ -178,14 +178,14 @@ Every list has loading skeletons, an empty state and a friendly error with *Try 
 | Charts or analytics dashboards | The roster and trend arrows answer the coach's question faster |
 | Invented activity history | The data must stay honest (see §3) |
 
-## 9. Known product gaps (from QA on the live deploy)
+## 9. Known gaps
 
-| Gap | Effect | Planned fix |
-| --- | --- | --- |
-| A new enrollment with no activity is marked *at risk* straight away | Coach at-risk counts go up as soon as a learner enrolls | Measure inactivity from `max(lastActivityAt, enrolledAt)` for courses that have not started |
-| A locked course (prerequisite < 100%) still shows *Continue* | Mixed message about the prerequisite rule | Hide *Continue* on locked courses or explain why practice is allowed |
-| The *Prerequisites satisfied* badge on the recommendation refers to the recommended course, not the course it unlocks | Reads as a contradiction next to "waiting on…" | Reword the badge, e.g. "Ready to continue" |
-| Course summary counts *Not started* under *In progress* | Small count mismatch | Add a *Not started* bucket |
+| Gap | Planned fix |
+| --- | --- |
+| A new enrollment shows *at risk* until the first session | Count inactivity from the enrollment date for courses that have not started |
+| A locked course still shows *Continue* | Hide it, or explain why practice is allowed |
+| The recommendation shows *Prerequisites satisfied* next to "waiting on…" | Reword the badge to "Ready to continue" |
+| The course summary counts *Not started* as *In progress* | Add a *Not started* count |
 
 ## 10. Future ideas (ranked by value ÷ effort)
 
