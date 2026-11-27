@@ -1,7 +1,7 @@
 # Upskill — Technical guide
 
 > Architecture, data model, rules engine, API, setup, testing and deployment.
-> Product behaviour and rationale: [PRODUCT.md](./PRODUCT.md). Full constraint reference: [database.md](./database.md). Decisions: [ADRs](./decisions/).
+> Project overview: [README](../README.md). Product behaviour and rationale: [PRODUCT.md](./PRODUCT.md). Full constraint reference: [database.md](./database.md). Decisions: [ADRs](./decisions/).
 
 ## 1. Stack
 
@@ -12,7 +12,7 @@
 | Database | PostgreSQL 16 (Neon in the cloud; any PostgreSQL ≥ 14 locally) |
 | Shared | `@upskill/shared`: API response types + Zod request schemas used by both client and server |
 | Tests | Vitest 5, Supertest, React Testing Library |
-| Delivery | npm workspaces, Vercel Express/Node runtime, Dockerfile and Render alternative, GitHub Actions CI |
+| Delivery | npm workspaces, Render (live) with a Vercel Express runtime option and a Dockerfile, GitHub Actions CI |
 
 ## 2. Architecture
 
@@ -343,7 +343,30 @@ The E2E suite is safe to re-run against the same database: data-creating tests o
 
 ## 11. Deployment
 
-### Recommended: Vercel Node.js Express runtime + Neon
+### Live deployment: Render + Neon
+
+**URL:** https://pathsaathi-upskill-t3rr.onrender.com/ (defined by [`render.yaml`](../render.yaml))
+
+```mermaid
+flowchart LR
+    GH["GitHub main"] -->|"autoDeploy"| RB["Render build<br/>npm run render:build"]
+    RB -->|"npm ci · build · migrate deploy · seed"| D[("Neon PostgreSQL<br/>DIRECT_URL")]
+    B["Browser"] --> CF["Cloudflare (Render edge)"] --> W["Render web service (free, Singapore)<br/>Express: /api + React build"]
+    W -->|"pooled DATABASE_URL"| D
+    HC["Render health check"] -->|"/api/health/live"| W
+```
+
+| Setting | Value |
+| --- | --- |
+| Build | `npm run render:build` (install with dev deps, build, `prisma migrate deploy`, idempotent seed) |
+| Start | `npm start` |
+| Health check | `/api/health/live` (does not touch the database) |
+| Env (dashboard, not committed) | `DATABASE_URL`, `DIRECT_URL` |
+| Env (in `render.yaml`) | `NODE_ENV=production`, `DEMO_MODE=true`, `APP_TIMEZONE=Asia/Kolkata`, `NODE_VERSION=22` |
+
+The free plan sleeps when idle, so the first request after a sleep takes about 30–60 s.
+
+### Option: Vercel Node.js Express runtime + Neon
 
 ```mermaid
 flowchart LR
@@ -430,9 +453,6 @@ The first run may require `vercel login`/project linking. Vercel's CLI and proje
 
 The existing Docker image and `scripts/start-prod.mjs` remain unchanged for environments that support containers. `render.yaml` remains a Render alternative. Neither is used by the Vercel Express deployment.
 
-### Alternative: Render (needs a Git host)
-
-`render.yaml` defines the same service (`npm run render:build`, `npm start`, health check `/api/health/live`). Render deploys from a connected Git repository or a prebuilt image, not from a zip.
 
 ## 12. Security
 
@@ -448,6 +468,15 @@ The existing Docker image and `scripts/start-prod.mjs` remain unchanged for envi
 | Identity | ⚠️ demo header only. Production needs an identity provider (OIDC), sessions and audited authorization. Only `middleware/demoIdentity.ts` would change. |
 
 ## 13. Known limitations
+
+### Found in QA on the live deploy (27 Nov 2026)
+
+| Issue | Cause | Suggested fix |
+| --- | --- | --- |
+| A new enrollment is `AT_RISK` immediately (`lastActivityAt: null`) | `classifyRisk(null)` returns `AT_RISK` by design (`domain/risk.ts`) | For courses that have not started, measure from `enrolledAt` |
+| API latency of 1.7–3.9 s for reads and 5.2 s for enroll | Free Render instance + Neon free compute, serializable transaction on enroll | Paid or always-on instance in the same region as Neon; keep the DB warm |
+| An unknown learner id returns 403, not 404 | The access check runs before the existence check | Acceptable (avoids leaking which ids exist); document it |
+| The recommendation returns `eligible: true` alongside a non-empty `missingPrerequisites` | `eligible` describes the recommended course, `missingPrerequisites` describes the course it unlocks | Rename to `blockedCourseMissingPrerequisites` |
 
 ### Vercel serverless limitations
 

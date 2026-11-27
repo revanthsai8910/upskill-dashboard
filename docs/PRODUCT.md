@@ -1,7 +1,9 @@
 # Upskill — Product guide
 
 > Who it is for, what problems it solves, how each screen works and why the scope is what it is.
-> Technical details live in [TECHNICAL.md](./TECHNICAL.md).
+> Technical details live in [TECHNICAL.md](./TECHNICAL.md). Project overview: [README](../README.md).
+
+**Live demo:** https://pathsaathi-upskill-t3rr.onrender.com/. Use the *Demo identity* switcher in the header to act as a learner (Aisha, Rohan, Priya), the Demo Coach or the Demo Admin.
 
 ## 1. The problem
 
@@ -176,7 +178,16 @@ Every list has loading skeletons, an empty state and a friendly error with *Try 
 | Charts or analytics dashboards | The roster and trend arrows answer the coach's question faster |
 | Invented activity history | The data must stay honest (see §3) |
 
-## 9. Future ideas (ranked by value ÷ effort)
+## 9. Known product gaps (from QA on the live deploy)
+
+| Gap | Effect | Planned fix |
+| --- | --- | --- |
+| A new enrollment with no activity is marked *at risk* straight away | Coach at-risk counts go up as soon as a learner enrolls | Measure inactivity from `max(lastActivityAt, enrolledAt)` for courses that have not started |
+| A locked course (prerequisite < 100%) still shows *Continue* | Mixed message about the prerequisite rule | Hide *Continue* on locked courses or explain why practice is allowed |
+| The *Prerequisites satisfied* badge on the recommendation refers to the recommended course, not the course it unlocks | Reads as a contradiction next to "waiting on…" | Reword the badge, e.g. "Ready to continue" |
+| Course summary counts *Not started* under *In progress* | Small count mismatch | Add a *Not started* bucket |
+
+## 10. Future ideas (ranked by value ÷ effort)
 
 1. **Coach follow-up tasks** with due dates and done/open status, turning notes into tracked interventions.
 2. **Weekly targets** per learner (e.g. 3 active days) with progress shown to the learner and the coach.
@@ -185,7 +196,7 @@ Every list has loading skeletons, an empty state and a friendly error with *Try 
 5. **Per-center course availability toggles** in the UI (already supported by the data model).
 6. **Center trends**: % at risk per week, to show whether interventions work.
 
-## 10. Three-minute demo script
+## 11. Three-minute demo script
 
 | Time | Show |
 | --- | --- |
