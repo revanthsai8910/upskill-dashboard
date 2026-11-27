@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "express",
+  "buildCommand": "npm run build",
+  "functions": {
+    "server.ts": {
+      "maxDuration": 300
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/:path((?!api/|api$|assets/|assets$|favicon\\.svg$).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

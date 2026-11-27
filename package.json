@@ -1,0 +1,47 @@
+{
+  "name": "pathsaathi-upskill",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Upskill - PathSaathi internal learning progress and coaching dashboard",
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "npm run build -w shared && concurrently -n api,web -c blue,magenta \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run db:generate && npm run build -w shared && npm run build -w server && npm run build -w client",
+    "start": "npm run start -w server",
+    "test": "npm run build -w shared && npm run test -w server && npm run test -w client",
+    "typecheck": "npm run build -w shared && npm run typecheck -w server && npm run typecheck -w client && tsc -p e2e/tsconfig.json",
+    "test:e2e": "playwright test",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:setup": "prisma migrate deploy && tsx prisma/seed.ts",
+    "render:build": "npm ci --include=dev && npm run build && prisma migrate deploy && tsx prisma/seed.ts",
+    "start:prod": "node scripts/start-prod.mjs",
+    "db:check": "tsx --env-file-if-exists=.env scripts/db-check.ts",
+    "package": "node scripts/package.mjs"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^22.15.0",
+    "concurrently": "^9.2.0",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@prisma/client": "6.12.0",
+    "prisma": "6.12.0",
+    "tsx": "^4.20.0",
+    "zod": "4.6.7"
+  }
+}

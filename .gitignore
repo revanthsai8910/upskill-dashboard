@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+*.log
+!.env.example
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+*.tsbuildinfo
+release/
+e2e/.results/
+playwright-report/
+public/
+.vercel/

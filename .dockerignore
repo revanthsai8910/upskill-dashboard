@@ -1,0 +1,13 @@
+node_modules
+**/node_modules
+**/dist
+coverage
+release
+.env
+.env.*
+!.env.example
+.git
+*.log
+docs/screenshots
+e2e
+playwright.config.ts

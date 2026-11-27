@@ -1,2 +1,0 @@
-# upskill-dashboard
-upskill-dashboard
